@@ -1,15 +1,16 @@
-// Ohda web client. Paste the Web app URL of the Ohda Apps Script deployment here.
-const API_URL = 'https://script.google.com/macros/s/AKfycbxczB-4kURSx9AbbF2009AZxvEk2WNGZNHIAktWir0vftSdw8wjdUCFDuY8ZaWE3nBClg/exec';
+// Ohda web client. The server URL is in config.js.
 const AR = { brand:'عُهدة', signin:'دخول', email:'البريد الإلكتروني', password:'كلمة المرور', out:'خروج', dash:'لوحة التحكم', neu:'طلب سلفة', list:'الطلبات', users:'المستخدمون',
- total:'إجمالي الطلبات', proc:'قيد المعالجة', paidN:'المصروفة', paidUsd:'المصروف بالدولار', pcrWait:'تسويات معلقة', pcrDone:'تسويات مكتملة', bals:'الأرصدة الحالية', byDept:'حسب القسم', byProj:'حسب المشروع', name:'الاسم', balance:'الرصيد (دولار)', status:'الحالة', count:'العدد', empty:'لا توجد بيانات بعد.',
+ total:'إجمالي الطلبات', proc:'قيد المعالجة', paidN:'المصروفة', paidUsd:'المصروف بالدولار', pcrWait:'تسويات معلقة', pcrDone:'تسويات مكتملة', bals:'الأرصدة الحالية', balances:'الأرصدة', byDept:'حسب القسم', byProj:'حسب المشروع', name:'الاسم', balance:'الرصيد (دولار)', status:'الحالة', count:'العدد', empty:'لا توجد بيانات بعد.',
  recipient:'المستلم إن لم يكن مقدم الطلب', dept:'القسم', project:'المشروع', amount:'المبلغ', currency:'العملة', description:'الوصف', budgetLine:'بند الموازنة (اختياري)', location:'الموقع', phone:'الهاتف (اختياري)', method:'طريقة الدفع', payName:'اسم البنك أو المحفظة', payAccount:'اسم الحساب', payNumber:'رقم الحساب أو IBAN أو رمز المحفظة', notes:'ملاحظات (اختياري)', needBy:'تاريخ الاحتياج', send:'طلب رمز السلفة', created:'تم إنشاء الطلب',
- search:'بحث بالرمز أو الاسم أو المشروع', all:'كل الحالات', signed:'النموذج الموقع', upload:'رفع النموذج', back:'إعادة للتوقيع', rate:'السعر لكل 1 دولار', proof:'إثبات الدفع', pay:'تسجيل الصرف', sure:'تأكيد الصرف؟ اضغط مرة ثانية', files:'المرفقات', payment:'إثبات الدفع', done:'تم الحفظ', roles:'الأدوار', active:'فعال', save:'حفظ المستخدم', edit:'تعديل', newpw:'كلمة مرور (اتركها فارغة للإبقاء)', nourl:'لم يضبط رابط الخادم في app.js', wait:'جار التحميل…',
+ search:'بحث بالرمز أو الاسم أو المشروع', all:'كل الحالات', signed:'النموذج الموقع', upload:'رفع النموذج', back:'إعادة للتوقيع', rate:'السعر لكل 1 دولار', proof:'إثبات الدفع', pay:'تسجيل الصرف', sure:'تأكيد الصرف؟ اضغط مرة ثانية', files:'المرفقات', payment:'إثبات الدفع', done:'تم الحفظ', roles:'الأدوار', active:'فعال', save:'حفظ المستخدم', edit:'تعديل', newpw:'كلمة مرور (اتركها فارغة للإبقاء)', nourl:'لم يضبط رابط الخادم في config.js', wait:'جار التحميل…',
  'Awaiting signature':'بانتظار التوقيع','Awaiting payment':'بانتظار الصرف','Paid':'مصروفة','With finance':'لدى المالية','Owed to requester':'مستحق للموظف','Cleared':'مسدد','Balance open':'رصيد مفتوح','Monthly reconciliation due':'التسوية الشهرية مستحقة',
  Requester:'مقدم طلب',Finance:'المالية',Ledger:'الدفتر',Export:'التصدير',Admin:'مدير النظام',Cash:'نقدا',Bank:'بنك',Wallet:'محفظة',Syria:'سوريا',Turkiye:'تركيا',
  BAD_LOGIN:'البريد أو كلمة المرور غير صحيحة',LOCKED:'محاولات كثيرة، حاول بعد 10 دقائق',SESSION_EXPIRED:'انتهت الجلسة، سجل الدخول',FORBIDDEN:'ليست لديك صلاحية',BAD_AMOUNT:'مبلغ غير صالح (منزلتان على الأكثر)',BAD_RATE:'أدخل سعر الصرف',FILE_REQUIRED:'أرفق الملف',BAD_FILE_TYPE:'المسموح PDF أو JPG أو PNG',FILE_TOO_LARGE:'الملف أكبر من 5MB',BAD_STATUS:'تغيرت حالة الطلب، حدث الصفحة',PAYMENT_DETAILS_REQUIRED:'أكمل بيانات البنك أو المحفظة',BAD_EMAIL:'البريد غير صالح أو مستخدم',PASSWORD_TOO_SHORT:'كلمة المرور 8 أحرف على الأقل',BAD_ROLES:'اختر دورا',CANNOT_DEMOTE_SELF:'لا يمكنك إزالة صلاحيتك' };
-const EN = { brand:'Ohda', signin:'Sign in', email:'Email', password:'Password', out:'Sign out', dash:'Dashboard', neu:'New advance', list:'Requests', users:'Users', total:'All requests', proc:'In progress', paidN:'Paid', paidUsd:'Paid out (USD)', pcrWait:'Reconciliations pending', pcrDone:'Reconciliations approved', bals:'Current balances', byDept:'By department', byProj:'By project', name:'Name', balance:'Balance (USD)', status:'Status', count:'Count', empty:'Nothing here yet.',
+const EN = { brand:'Ohda', signin:'Sign in', email:'Email', password:'Password', out:'Sign out', dash:'Dashboard', neu:'New advance', list:'Requests', users:'Users', total:'All requests', proc:'In progress', paidN:'Paid', paidUsd:'Paid out (USD)', pcrWait:'Reconciliations pending', pcrDone:'Reconciliations approved', bals:'Current balances', balances:'Balances', byDept:'By department', byProj:'By project', name:'Name', balance:'Balance (USD)', status:'Status', count:'Count', empty:'Nothing here yet.',
  recipient:'Recipient, if not the requester', dept:'Department', project:'Project', amount:'Amount', currency:'Currency', description:'Description', budgetLine:'Budget line (optional)', location:'Location', phone:'Phone (optional)', method:'Payment information', payName:'Bank or wallet name', payAccount:'Account name', payNumber:'Account no., IBAN or wallet code', notes:'Notes (optional)', needBy:'Date required', send:'Request JAR code', created:'Request created',
- search:'Search code, name or project', all:'All statuses', signed:'Signed form', upload:'Upload form', back:'Return for signature', rate:'Rate per 1 USD', proof:'Payment proof', pay:'Record payment', sure:'Press again to confirm payment', files:'Attachments', payment:'Payment proof', done:'Saved', roles:'Roles', active:'Active', save:'Save user', edit:'Edit', newpw:'Password (blank keeps it)', nourl:'Server URL is not set in app.js', wait:'Loading…', BAD_LOGIN:'Wrong email or password', LOCKED:'Too many attempts, wait 10 minutes', SESSION_EXPIRED:'Session ended, sign in again', FORBIDDEN:'You do not have permission', BAD_AMOUNT:'Invalid amount (2 decimals at most)', BAD_RATE:'Enter the exchange rate', FILE_REQUIRED:'Attach the file', BAD_FILE_TYPE:'PDF, JPG or PNG only', FILE_TOO_LARGE:'File is over 5MB', BAD_STATUS:'The request changed, reload', PAYMENT_DETAILS_REQUIRED:'Complete the bank or wallet details', BAD_EMAIL:'Email invalid or in use', PASSWORD_TOO_SHORT:'Password needs 8+ characters', BAD_ROLES:'Choose a role', CANNOT_DEMOTE_SELF:'You cannot remove your own access' };
+ search:'Search code, name or project', all:'All statuses', signed:'Signed form', upload:'Upload form', back:'Return for signature', rate:'Rate per 1 USD', proof:'Payment proof', pay:'Record payment', sure:'Press again to confirm payment', files:'Attachments', payment:'Payment proof', done:'Saved', roles:'Roles', active:'Active', save:'Save user', edit:'Edit', newpw:'Password (blank keeps it)', nourl:'Server URL is not set in config.js', wait:'Loading…', BAD_LOGIN:'Wrong email or password', LOCKED:'Too many attempts, wait 10 minutes', SESSION_EXPIRED:'Session ended, sign in again', FORBIDDEN:'You do not have permission', BAD_AMOUNT:'Invalid amount (2 decimals at most)', BAD_RATE:'Enter the exchange rate', FILE_REQUIRED:'Attach the file', BAD_FILE_TYPE:'PDF, JPG or PNG only', FILE_TOO_LARGE:'File is over 5MB', BAD_STATUS:'The request changed, reload', PAYMENT_DETAILS_REQUIRED:'Complete the bank or wallet details', BAD_EMAIL:'Email invalid or in use', PASSWORD_TOO_SHORT:'Password needs 8+ characters', BAD_ROLES:'Choose a role', CANNOT_DEMOTE_SELF:'You cannot remove your own access' };
+Object.assign(AR,{sumLines:'مجموع التسوية',pcr:'التسويات',fin:'الإدارة المالية',ledger:'الدفتر',advance:'السلفة الأصلية',addLine:'إضافة سطر',invoice:'رقم الفاتورة',vendor:'المورد',payDate:'تاريخ الدفع',invoiceFile:'الفاتورة',paymentFile:'إثبات الدفع (اختياري)',rateFile:'إثبات السعر (اختياري)',del:'حذف',signedPcr:'التسوية الموقعة',sendFin:'إرسال للمالية',approve:'اعتماد التسوية',ret:'إعادة للتعديل',reason:'سبب الإعادة',again:'اضغط مرة ثانية للتأكيد',giveBack:'إرجاع مبلغ (دولار)',transfer:'إثبات التحويل',sendRet:'إرسال الإثبات',confirmRet:'تأكيد الاستلام',reject:'رفض',settle:'تسجيل دفع الفرق',returns:'تحويلات بانتظار التأكيد',date:'التاريخ',ref:'المرجع',Draft:'مسودة',Approved:'معتمدة',DUPLICATE_INVOICE:'هذه الفاتورة مسجلة لهذا المورد',NO_OPEN_BALANCE:'لا يوجد رصيد مفتوح',LINE_INCOMPLETE:'أكمل جميع حقول السطر',ABOVE_BALANCE:'المبلغ أكبر من الرصيد',RETURN_PENDING:'يوجد تحويل بانتظار التأكيد',NOTHING_OWED:'لا يوجد فرق مستحق',NO_LINES:'أضف سطرا أولا',TOO_MANY_LINES:'بلغت الحد الأقصى للأسطر',DATE_REQUIRED:'حدد التاريخ'});
+Object.assign(EN,{sumLines:'Reconciliation total',pcr:'Reconciliations',fin:'Finance',ledger:'Ledger',advance:'Original advance',addLine:'Add line',invoice:'Invoice no.',vendor:'Vendor',payDate:'Payment date',invoiceFile:'Invoice',paymentFile:'Payment proof (optional)',rateFile:'Rate proof (optional)',del:'Delete',signedPcr:'Signed reconciliation',sendFin:'Send to Finance',approve:'Approve reconciliation',ret:'Return for changes',reason:'Reason for return',again:'Press again to confirm',giveBack:'Amount to return (USD)',transfer:'Transfer proof',sendRet:'Send proof',confirmRet:'Confirm received',reject:'Reject',settle:'Record difference paid',returns:'Transfers awaiting confirmation',date:'Date',ref:'Reference',DUPLICATE_INVOICE:'This invoice is already entered for this vendor',NO_OPEN_BALANCE:'No open balance',LINE_INCOMPLETE:'Complete every line field',ABOVE_BALANCE:'Amount is above the balance',RETURN_PENDING:'A transfer is already awaiting confirmation',NOTHING_OWED:'Nothing is owed',NO_LINES:'Add a line first',TOO_MANY_LINES:'Line limit reached',DATE_REQUIRED:'Choose the date'});
 let lang = 'ar', token = '', user = null, tab = 'dash';
 try { lang = localStorage.getItem('ohda_lang') || 'ar'; token = sessionStorage.getItem('ohda_token') || ''; } catch (e) {}
 const t = k => (lang === 'ar' ? AR : EN)[k] || k, $ = i => document.getElementById(i);
@@ -17,7 +18,7 @@ const usd = c => (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })
 function el(tag, attrs, ...kids) {   // text is always inserted as text, never as HTML
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) k.startsWith('on') ? n[k] = v : v !== false && v != null && n.setAttribute(k, v === true ? '' : v);
-  n.append(...kids.flat().filter(x => x != null && x !== false)); return n;
+  n.append(...kids.flat(Infinity).filter(x => x != null && x !== false)); return n;
 }
 let timer;
 function say(m, bad) { const b = $('msg'); b.textContent = m; b.className = bad ? 'bad' : ''; b.hidden = false; clearTimeout(timer); timer = setTimeout(() => b.hidden = true, 4000); }
@@ -108,6 +109,72 @@ async function listView() {
   q.oninput = s.onchange = draw; draw();
   return el('div', {}, el('div', { class: 'row', style: 'margin-bottom:12px' }, q, s), out);
 }
+const fileInput = () => el('input', { type: 'file', accept: '.pdf,.jpg,.jpeg,.png' });
+const done = async () => { await render(); say(t('done')); };
+function sure(label, f, cls) { let armed = false; return button(label, async () => { if (!armed) { armed = true; setTimeout(() => armed = false, 4000); return say(t('again')); } armed = false; await f(); await done(); }, cls); }
+const money = c => el('bdi', { dir: 'ltr' }, usd(c));
+function pcrCard(c, jars) {
+  const own = c.owner === user.id, draft = c.status === 'Draft', j = jars.find(x => x.id === c.jar) || {}, acts = el('div', { class: 'row' });
+  if (draft && own) { const f = fileInput(); acts.append(el('label', {}, t('signedPcr'), f), button('sendFin', async () => { await call('pcr.send', { id: c.id, file: await fileOf(f) }); await done(); }, 'p')); }
+  if (c.status === 'With finance' && has('Finance')) { const why = el('input');
+    acts.append(sure('approve', () => call('pcr.approve', { id: c.id }), 'p'), el('label', {}, t('reason'), why), sure('ret', () => call('pcr.return', { id: c.id, reason: why.value }))); }
+  return el('article', { class: 'box' },
+    el('div', { class: 'row between' }, el('b', { dir: 'ltr' }, `${c.code} ← ${j.code || ''}`), el('b', {}, t(c.status))), el('div', {}, j.requester || ''),
+    el('div', { class: 'x' }, el('table', {}, el('tr', {}, ['project','description','vendor','invoice','budgetLine','payDate','amount'].map(k => el('th', {}, t(k))), el('th', {}, 'USD'), el('th', {}, t('files'))),
+      c.lines.map(l => el('tr', {}, [l.project, l.description, l.vendor, l.invoice, l.budgetLine, l.payDate, `${l.amountCents / 100} ${l.currency}` + (l.currency === 'USD' ? '' : ` @ ${l.rate}`)].map(v => el('td', {}, v)), el('td', {}, money(l.usdCents)),
+        el('td', {}, c.files.filter(f => f.line === l.id).map(f => button(f.kind + 'File', () => openFile(f))), draft && own && sure('del', () => call('pcr.delLine', { id: c.id, line: l.id }))))))),
+    el('p', {}, t('sumLines'), ': ', money(c.lines.reduce((s, l) => s + l.usdCents, 0)), ' USD'),
+    c.files.filter(f => f.kind === 'signed').map(f => button('signedPcr', () => openFile(f))), acts);
+}
+async function pcrView() {
+  const [jars, pcrs, bals] = await Promise.all([call('jar.list'), call('pcr.list'), call('balances.list')]);
+  const open = jars.filter(j => j.owner === user.id && j.status === 'Paid' && !pcrs.some(c => c.jar === j.id && c.status === 'With finance'));
+  let form = null;
+  if (has('Requester') && open.length && bals.some(b => b.owner === user.id && b.usdCents > 0)) {
+    const pick = el('select', {}, open.map(j => el('option', { value: j.id }, `${j.code} | ${j.project}`)));
+    const files = { invoiceFile: fileInput(), paymentFile: fileInput(), rateFile: fileInput() };
+    form = el('div', { class: 'box grid' }, el('label', {}, t('advance'), pick), field('project'), field('description'), field('vendor'), field('invoice'), field('budgetLine'), field('payDate', { type: 'date' }),
+      field('amount', { inputmode: 'decimal', dir: 'ltr' }), select('currency', ['USD','TL','SYP']), field('rate', { inputmode: 'decimal', dir: 'ltr' }), Object.entries(files).map(([k, i]) => el('label', {}, t(k), i)));
+    form.append(el('div', { class: 'wide' }, button('addLine', async () => {
+      const body = { ...values(form), jar: pick.value };
+      for (const [k, i] of Object.entries(files)) if (k === 'invoiceFile' || i.files[0]) body[k] = await fileOf(i);
+      await call('pcr.addLine', body); await done(); }, 'p')));
+  }
+  return el('div', {}, form, pcrs.length ? pcrs.reverse().map(c => pcrCard(c, jars)) : el('div', { class: 'box' }, t('empty')));
+}
+function returnCard(r, names) {
+  return el('article', { class: 'box row between' }, el('span', {}, names[r.owner] || '', ' ', money(+r.usdCents), ' USD'),
+    r.file && button('transfer', () => openFile({ id: r.file })),
+    has('Finance') ? el('div', { class: 'row' }, sure('confirmRet', () => call('return.decide', { id: r.id, confirm: true }), 'p'), sure('reject', () => call('return.decide', { id: r.id, confirm: false }))) : el('b', {}, t('With finance')));
+}
+async function balancesView() {
+  const [bals, rets] = await Promise.all([call('balances.list'), has('Requester', 'Finance') ? call('return.list') : []]);
+  const names = Object.fromEntries(bals.map(b => [b.owner, b.name])), pending = rets.filter(r => r.status === 'Pending');
+  const mine = bals.find(b => b.owner === user.id);
+  let form = null;
+  if (has('Requester') && mine && mine.usdCents > 0 && !pending.some(r => r.owner === user.id)) {
+    const amt = el('input', { inputmode: 'decimal', dir: 'ltr' }), f = fileInput();
+    form = el('div', { class: 'box row' }, el('label', {}, t('giveBack'), amt), el('label', {}, t('transfer'), f), button('sendRet', async () => { await call('return.send', { amount: amt.value, file: await fileOf(f) }); await done(); }, 'p'));
+  }
+  return el('div', {}, table(['name','balance','status'], bals.map(b => [b.name, money(b.usdCents), t(b.status)])), form, pending.map(r => returnCard(r, names)));
+}
+async function finView() {
+  const [jars, pcrs, rets, bals] = await Promise.all(['jar.list','pcr.list','return.list','balances.list'].map(a => call(a)));
+  const names = Object.fromEntries(bals.map(b => [b.owner, b.name]));
+  const block = (title, items) => [el('h2', {}, `${t(title)} (${items.length})`), items.length ? items : el('div', { class: 'box' }, t('empty'))];
+  return el('div', {},
+    block('Awaiting payment', jars.filter(j => j.status === 'Awaiting payment').map(jarCard)),
+    block('pcrWait', pcrs.filter(c => c.status === 'With finance').map(c => pcrCard(c, jars))),
+    block('returns', rets.filter(r => r.status === 'Pending').map(r => returnCard(r, names))),
+    block('Owed to requester', bals.filter(b => b.usdCents < 0).map(b => el('article', { class: 'box row between' }, el('span', {}, b.name, ' ', money(-b.usdCents), ' USD'), sure('settle', () => call('balance.settle', { owner: b.owner }), 'p')))));
+}
+async function ledgerView() {
+  const [led, bals] = await Promise.all([call('ledger.list'), call('balances.list')]);
+  const names = Object.fromEntries(bals.map(b => [b.owner, b.name])), run = {};
+  const rows = led.map(l => { run[l.owner] = (run[l.owner] || 0) + +l.usdCents;
+    return [l.date, names[l.owner] || '', el('bdi', { dir: 'ltr' }, l.ref), el('bdi', { dir: 'ltr' }, `${l.amountCents / 100} ${l.cur}`), l.rate, money(+l.usdCents), money(run[l.owner])]; }).reverse();
+  return table(['date','name','ref','amount','rate','USD','balance'], rows);
+}
 async function usersView() {
   const list = await call('users.list'); let id = null;
   const boxes = ['Requester', 'Finance', 'Ledger', 'Export', 'Admin'].map(r => el('input', { type: 'checkbox', value: r }));
@@ -126,11 +193,11 @@ async function render() {
   $('brand').textContent = t('brand'); $('lang').textContent = lang === 'ar' ? 'English' : 'العربية'; $('out').textContent = t('out');
   $('out').hidden = !user; $('who').textContent = user ? user.name : '';
   if (!user) { $('nav').replaceChildren(); return $('app').replaceChildren(loginView()); }
-  const tabs = ['dash', has('Requester') && 'neu', has('Requester', 'Finance') && 'list', has('Admin') && 'users'].filter(Boolean);
+  const tabs = ['dash', has('Requester') && 'neu', has('Requester', 'Finance') && 'list', has('Requester', 'Finance') && 'pcr', has('Requester', 'Finance', 'Ledger') && 'balances', has('Finance') && 'fin', has('Requester', 'Finance', 'Ledger') && 'ledger', has('Admin') && 'users'].filter(Boolean);
   if (!tabs.includes(tab)) tab = 'dash';
   $('nav').replaceChildren(...tabs.map(k => el('button', { class: k === tab ? 'on' : null, onclick: () => { tab = k; render(); } }, t(k))));
   $('app').replaceChildren(el('p', {}, t('wait')));
-  try { const view = await ({ dash: dashView, neu: newView, list: listView, users: usersView })[tab](); if (n === seq) $('app').replaceChildren(view); }
+  try { const view = await ({ dash: dashView, neu: newView, list: listView, pcr: pcrView, balances: balancesView, fin: finView, ledger: ledgerView, users: usersView })[tab](); if (n === seq) $('app').replaceChildren(view); }
   catch (e) { if (n === seq && user) { $('app').replaceChildren(); say(t(e.message), true); } }
 }
 $('lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('ohda_lang', lang); } catch (e) {} render(); };
