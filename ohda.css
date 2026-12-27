@@ -408,3 +408,4 @@ label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)
 #msg{position:fixed;inset-inline:16px;bottom:16px;margin:auto;max-width:480px;background:var(--ac);color:var(--acx);border-radius:14px;padding:10px 14px;z-index:60}#msg.bad{background:var(--bad);color:#fff}
 body.login #side,body.login #menu{display:none!important}
 .hero #lang{width:auto;flex:none;margin:0}
+.fold>summary{cursor:pointer;list-style-position:inside}.fold>summary>div{display:inline-flex;width:calc(100% - 28px);flex-wrap:wrap;gap:8px}

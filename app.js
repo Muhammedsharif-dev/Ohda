@@ -43,12 +43,22 @@ const table = (heads, rows) => rows.length ? el('div', { class: 'card box x' }, 
 const has = (...r) => r.some(x => user.roles.includes(x));
 
 function signOut() { token = ''; user = null; try { sessionStorage.removeItem('ohda_token'); } catch (e) {} render(); }
+let mode = 'login';
+function publicView() {
+  const signup = mode === 'signup', go2 = m => { mode = m; render(); };
+  const box = el('form', { class: 'card box login-box', onsubmit: e => { e.preventDefault(); act(e.target.querySelector('button'), async () => {
+    await call(mode, values(box)); mode = 'login'; await render(); say(t(signup ? 'signupSent' : 'forgotSent')); }); } },
+    el('h2', {}, t(mode)), signup && field('name', { required: true }), field('email', { type: 'email', required: true }), signup && field('password', { type: 'password', required: true, minlength: 8, autocomplete: 'new-password' }), el('button', { class: 'btn pri' }, t('sendReq')));
+  return el('div', {}, box, el('div', { class: 'login-box' }, el('button', { type: 'button', class: 'btn', onclick: () => go2('login') }, t('backLogin'))));
+}
 function loginView() {
+  if (mode !== 'login') return publicView();
+  const more = el('div', { class: 'login-box row' }, ['signup', 'forgot'].map(m => el('button', { type: 'button', class: 'btn', onclick: () => { mode = m; render(); } }, t(m))));
   const box = el('form', { class: 'card box login-box', onsubmit: e => { e.preventDefault(); act(e.target.querySelector('button'), async () => {
     const d = await call('login', values(box)); token = d.token; user = d.user; tab = 'dash';
     try { sessionStorage.setItem('ohda_token', token); } catch (x) {} render(); }); } },
     field('email', { type: 'email', required: true, autocomplete: 'username' }), field('password', { type: 'password', required: true, autocomplete: 'current-password' }), el('button', { class: 'btn pri' }, t('signin')));
-  return box;
+  return el('div', {}, box, more);
 }
 async function dashView() {
   const jar = has('Requester', 'Finance'), money = has('Requester', 'Finance', 'Ledger');
@@ -108,12 +118,22 @@ function jarCard(j) {
     button('printJar', () => printJar(j)),
     j.files.length ? el('div', { class: 'row' }, t('files'), j.files.map(f => button(f.kind.split(':')[0], () => openFile(f)))) : null, act2);
 }
+// بطاقة قابلة للطي: تفتح تلقائيا إذا كان فيها إجراء مطلوب من المستخدم
+function fold(card, open) {
+  const [head, ...rest] = card.children;
+  card.replaceChildren(el('details', { class: 'fold', open }, el('summary', {}, head), rest));
+  return card;
+}
+function chipBar(opts, onPick) {
+  const bar = el('div', { class: 'row anav', style: 'margin-bottom:12px' }, opts.map(([k, label], i) => el('button', { type: 'button', class: 'chip' + (i ? '' : ' on'), onclick: e => { [...bar.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); onPick(k); } }, label)));
+  return bar;
+}
 async function listView() {
   const list = (await call('jar.list')).reverse(), out = el('div');
   const q = el('input', { placeholder: t('search'), 'aria-label': t('search') });
   const s = el('select', { 'aria-label': t('status') }, el('option', { value: '' }, t('all')), ['Awaiting signature', 'Awaiting payment', 'Paid'].map(x => el('option', { value: x }, t(x))));
   const draw = () => { const found = list.filter(j => (!s.value || j.status === s.value) && `${j.code} ${j.requester} ${j.project}`.toLowerCase().includes(q.value.toLowerCase()));
-    out.replaceChildren(...(found.length ? found.map(jarCard) : [el('div', { class: 'card box' }, t('empty'))])); };
+    out.replaceChildren(...(found.length ? found.map(j => fold(jarCard(j), (j.status === 'Awaiting signature' && j.owner === user.id) || (j.status === 'Awaiting payment' && has('Finance')))) : [el('div', { class: 'card box' }, t('empty'))])); };
   q.oninput = s.onchange = draw; draw();
   return el('div', {}, el('div', { class: 'row', style: 'margin-bottom:12px' }, q, s), out);
 }
@@ -149,7 +169,14 @@ async function pcrView() {
       for (const [k, i] of Object.entries(files)) if (k === 'invoiceFile' || i.files[0]) body[k] = await fileOf(i);
       await call('pcr.addLine', body); await done(); }, 'p')));
   }
-  return el('div', {}, form, pcrs.length ? pcrs.reverse().map(c => pcrCard(c, jars)) : el('div', { class: 'card box' }, t('empty')));
+  pcrs.reverse();
+  const out = el('div'), q = el('input', { type: 'search', placeholder: t('search'), 'aria-label': t('search') });
+  let st = '';
+  const draw = () => { const found = pcrs.filter(c => { const j = jars.find(x => x.id === c.jar) || {}; return (!st || c.status === st) && `${c.code} ${j.code} ${j.requester} ${j.project}`.toLowerCase().includes(q.value.toLowerCase()); });
+    out.replaceChildren(...(found.length ? found.map(c => fold(pcrCard(c, jars), (c.status === 'Draft' && c.owner === user.id) || (c.status === 'With finance' && has('Finance')))) : [el('div', { class: 'card box' }, t('empty'))])); };
+  q.oninput = draw; draw();
+  const bar = chipBar(['', 'Draft', 'With finance', 'Approved'].map(k => [k, `${k ? t(k) : t('all')} (${pcrs.filter(c => !k || c.status === k).length})`]), k => { st = k; draw(); });
+  return el('div', {}, form, pcrs.length ? [bar, el('div', { class: 'row', style: 'margin-bottom:12px' }, q)] : null, out);
 }
 function returnCard(r, names) {
   return el('article', { class: 'card box row between' }, el('span', {}, names[r.owner] || '', ' ', money(+r.usdCents), ' USD'),
@@ -170,34 +197,56 @@ async function balancesView() {
 async function finView() {
   const [jars, pcrs, rets, bals] = await Promise.all(['jar.list','pcr.list','return.list','balances.list'].map(a => call(a)));
   const names = Object.fromEntries(bals.map(b => [b.owner, b.name]));
-  const block = (title, items) => [el('h2', {}, `${t(title)} (${items.length})`), items.length ? items : el('div', { class: 'card box' }, t('empty'))];
-  return el('div', {},
+  const blocks = [];
+  const block = (title, items) => { const b = el('section', {}, el('h2', {}, `${t(title)} (${items.length})`), items.length ? items : el('div', { class: 'card box' }, t('empty'))); blocks.push([title, b, items.length]); return b; };
+  const page = el('div', {},
     block('Awaiting payment', jars.filter(j => j.status === 'Awaiting payment').map(jarCard)),
     block('pcrWait', pcrs.filter(c => c.status === 'With finance').map(c => pcrCard(c, jars))),
     block('returns', rets.filter(r => r.status === 'Pending').map(r => returnCard(r, names))),
     block('Owed to requester', bals.filter(b => b.usdCents < 0).map(b => el('article', { class: 'card box row between' }, el('span', {}, b.name, ' ', money(-b.usdCents), ' USD'), sure('settle', () => call('balance.settle', { owner: b.owner }), 'p')))));
+  page.prepend(chipBar([['', t('all')], ...blocks.map(([k, , n]) => [k, `${t(k)} (${n})`])], k => blocks.forEach(([x, b]) => b.hidden = !!k && x !== k)));
+  return page;
 }
 async function ledgerView() {
   const [led, bals] = await Promise.all([call('ledger.list'), call('balances.list')]);
   const names = Object.fromEntries(bals.map(b => [b.owner, b.name])), run = {};
   const rows = led.map(l => { run[l.owner] = (run[l.owner] || 0) + +l.usdCents;
     return [l.date, names[l.owner] || '', el('bdi', { dir: 'ltr' }, l.ref), el('bdi', { dir: 'ltr' }, `${l.amountCents / 100} ${l.cur}`), l.rate, money(+l.usdCents), money(run[l.owner])]; }).reverse();
-  return table(['date','name','ref','amount','rate','USD','balance'], rows);
+  const list = table(['date','name','ref','amount','rate','USD','balance'], rows);
+  if (!has('Finance') || !bals.length) return list;
+  const who = el('select', {}, bals.map(b => el('option', { value: b.owner }, b.name)));
+  const dir = el('select', {}, el('option', { value: 'add' }, t('adjAdd')), el('option', { value: 'sub' }, t('adjSub')));
+  const amt = el('input', { inputmode: 'decimal', dir: 'ltr' }), why = el('input', { maxlength: 120 });
+  const form = el('details', { class: 'card box' }, el('summary', {}, t('adjust')), el('div', { class: 'grid' }, el('label', {}, t('name'), who), el('label', {}, t('adjDir'), dir), el('label', {}, t('amount') + ' (USD)', amt), el('label', {}, t('adjWhy'), why),
+    el('div', { class: 'wide' }, sure('adjSave', () => call('ledger.adjust', { owner: who.value, dir: dir.value, amount: amt.value, reason: why.value }), 'p'))));
+  return el('div', {}, form, list);
 }
 let adm = 'users';
 async function adminView() {
-  const [users, lists] = await Promise.all([call('users.list'), call('lists.get')]);
+  const [all, lists] = await Promise.all([call('users.list'), call('lists.get')]);
+  const users = all;
   const count = r => users.filter(u => u.active && u.roles.includes(r)).length;
   const tile = (k, v, c) => el('div', { class: 'stat tile ' + c }, el('b', {}, String(v)), t(k));
-  const chips = el('div', { class: 'row anav' }, ['users', 'depts', 'projects'].map(k => el('button', { type: 'button', class: 'chip' + (adm === k ? ' on' : ''), onclick: () => { adm = k; render(); } }, t(k))));
+  const chips = el('div', { class: 'row anav' }, ['users', 'depts', 'projects', 'ann'].map(k => el('button', { type: 'button', class: 'chip' + (adm === k ? ' on' : ''), onclick: () => { adm = k; render(); } }, t(k))));
   let body;
-  if (adm === 'users') body = await usersView(users);
+  if (adm === 'users') body = await usersView(users.filter(u => !u.pending));
+  else if (adm === 'ann') {
+    const cur = await call('ann.get') || {}, text = el('textarea', { rows: 3, maxlength: 300, dir: 'auto' }), until = el('input', { type: 'date', value: cur.until || null });
+    text.value = cur.text || '';
+    body = el('div', { class: 'card box' }, el('label', {}, t('annText'), text), el('label', {}, t('annUntil'), until),
+      el('div', { class: 'row' }, button('annSave', async () => { await call('ann.save', { text: text.value, until: until.value }); await render(); say(t('done')); }, 'p')));
+  }
   else {
     const key = adm, area = el('textarea', { rows: 10, dir: 'auto' }); area.value = lists[key].join('\n');
     body = el('div', { class: 'card box' }, el('p', { class: 'mut' }, t(key === 'depts' ? 'hintDepts' : 'hintProj')), area,
       el('div', { class: 'row' }, button('saveList', async () => { await call('lists.save', { key, values: area.value.split('\n') }); await render(); say(t('done')); }, 'p')));
   }
-  return el('div', { class: 'adm' },
+  const pending = users.filter(u => u.pending), forgotten = users.filter(u => u.reset);
+  const decide = (u, active) => async () => { await call('users.save', { id: u.id, name: u.name, email: u.email, password: '', roles: ['Requester'], active }); await render(); say(t('done')); };
+  const waiting = (pending.length || forgotten.length) ? el('div', { class: 'card box' }, el('h2', {}, '⏳ ' + t('waiting')),
+    pending.map(u => el('div', { class: 'row between' }, el('span', {}, '👤 ' + u.name + ' · ' + u.email), el('span', { class: 'row' }, button('accept', decide(u, true), 'p'), button('reject', decide(u, false))))),
+    forgotten.map(u => el('p', {}, '🔑 ' + u.name + ' · ' + u.email + ' — ' + t('resetHint')))) : null;
+  return el('div', { class: 'adm' }, waiting,
     el('div', { class: 'stats sum' }, tile('users', users.length, 't-staff'), tile('activeN', users.filter(u => u.active).length, 't-orders'), tile('finN', count('Finance'), 't-cost'), tile('reqN', count('Requester'), 't-today')),
     chips, body);
 }
@@ -217,7 +266,9 @@ async function usersView(list) {
 }
 Object.assign(AR,{reports:'التقارير',settings:'الإعدادات',from:'من',to:'إلى',expJar:'تصدير الطلبات',expPcr:'تصدير التسويات',expLed:'تصدير الدفتر',expAud:'تصدير سجل التدقيق',printJar:'طباعة نموذج السلفة (PDF)',printPcr:'طباعة نموذج التسوية (PDF)',oldpw:'كلمة المرور الحالية',nextpw:'كلمة المرور الجديدة',changepw:'تغيير كلمة المرور',pwdone:'تم التغيير، ادخل بالكلمة الجديدة'});
 Object.assign(EN,{reports:'Reports',settings:'Settings',from:'From',to:'To',expJar:'Export requests',expPcr:'Export reconciliations',expLed:'Export ledger',expAud:'Export audit trail',printJar:'Print advance form (PDF)',printPcr:'Print reconciliation form (PDF)',oldpw:'Current password',nextpw:'New password',changepw:'Change password',pwdone:'Changed, sign in with the new password'});
+let sink = null;
 function csv(name, rows) {
+  if (sink) return sink.push({ name: name.replace('.csv', ''), rows: rows.map(r => r.map(v => v == null ? '' : v)) });
   const q = v => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v) && isNaN(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
   const url = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' }));
   el('a', { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -231,11 +282,13 @@ async function reportsView() {
   const draw = () => out.replaceChildren(...group('dept'), ...group('project'));
   from.onchange = to.onchange = draw; draw();
   const pcrLines = () => d.pcrs.flatMap(c => c.lines.filter(l => inRange(l.payDate)).map(l => [c.code, (d.jars.find(j => j.id === c.jar) || {}).code, c.requester, c.status, l.project, l.description, l.vendor, l.invoice, l.budgetLine, l.payDate, l.amountCents / 100, l.currency, l.rate, l.usdCents / 100]));
+  const sets = [], add = (label, f) => { sets.push(f); return button(label, f); };
+  const excel = async () => { sink = []; try { sets.forEach(f => f()); const url = URL.createObjectURL(new Blob([xlsxBuild(sink)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); el('a', { href: url, download: 'ohda.xlsx' }).click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } finally { sink = null; } };
   return el('div', {}, el('div', { class: 'card box row' }, el('label', {}, t('from'), from), el('label', {}, t('to'), to),
-    button('expJar', () => csv('requests.csv', [['Code','Date','Requester','Department','Project','Amount','Currency','Status'], ...jars().map(j => [j.code, j.date, j.requester, j.dept, j.project, j.amountCents / 100, j.currency, j.status])])),
-    button('expPcr', () => csv('reconciliations.csv', [['PCR','JAR','Requester','Status','Project','Description','Vendor','Invoice','Budget line','Payment date','Amount','Currency','Rate','USD'], ...pcrLines()])),
-    button('expLed', () => csv('ledger.csv', [['Date','Requester','Reference','Amount','Currency','Rate','USD'], ...led().map(l => [l.date, l.requester, l.ref, l.amountCents / 100, l.cur, l.rate, l.usdCents / 100])])),
-    d.audit && button('expAud', () => csv('audit.csv', [['Time (UTC)','User','Action','Reference','Before','After'], ...d.audit.map(a => [a.at, a.user, a.action, a.ref, a.before, a.after])]))), out);
+    add('expJar', () => csv('requests.csv', [['Code','Date','Requester','Department','Project','Amount','Currency','Status'], ...jars().map(j => [j.code, j.date, j.requester, j.dept, j.project, j.amountCents / 100, j.currency, j.status])])),
+    add('expPcr', () => csv('reconciliations.csv', [['PCR','JAR','Requester','Status','Project','Description','Vendor','Invoice','Budget line','Payment date','Amount','Currency','Rate','USD'], ...pcrLines()])),
+    add('expLed', () => csv('ledger.csv', [['Date','Requester','Reference','Amount','Currency','Rate','USD'], ...led().map(l => [l.date, l.requester, l.ref, l.amountCents / 100, l.cur, l.rate, l.usdCents / 100])])),
+    d.audit && add('expAud', () => csv('audit.csv', [['Time (UTC)','User','Action','Reference','Before','After'], ...d.audit.map(a => [a.at, a.user, a.action, a.ref, a.before, a.after])])), button('expXlsx', excel, 'p')), out);
 }
 function settingsView() {
   const box = el('div', { class: 'card box login-box' }, field('oldpw', { type: 'password', autocomplete: 'current-password' }), field('nextpw', { type: 'password', autocomplete: 'new-password' }));
@@ -274,6 +327,12 @@ async function printPcr(c, j) {
 let seq = 0;
 Object.assign(AR, { users: 'المستخدمون', depts: 'الأقسام', projects: 'المشاريع', activeN: 'الحسابات الفعالة', finN: 'موظفو المالية', reqN: 'مقدمو الطلبات', findUser: 'بحث بالاسم أو البريد', saveList: 'حفظ القائمة', hintDepts: 'قسم واحد في كل سطر.', hintProj: 'مشروع في كل سطر، ويمكن كتابة مدى مثل 100-1000.', BAD_LIST: 'القائمة فارغة أو طويلة جداً', UNKNOWN_ACTION: 'حدّث Code.gs وانشر نسخة جديدة', BAD_DEPARTMENT: 'القسم غير موجود', BAD_PROJECT: 'المشروع غير موجود' });
 Object.assign(EN, { depts: 'Departments', projects: 'Projects', activeN: 'Active accounts', finN: 'Finance staff', reqN: 'Requesters', findUser: 'Search name or email', saveList: 'Save list', hintDepts: 'One department per line.', hintProj: 'One project per line; ranges like 100-1000 work.', BAD_LIST: 'The list is empty or too long', UNKNOWN_ACTION: 'Update Code.gs and deploy a new version', BAD_DEPARTMENT: 'Unknown department', BAD_PROJECT: 'Unknown project' });
+Object.assign(AR, { adjust: '🛠️ قيد تصحيحي', adjDir: 'أثر القيد', adjAdd: 'زيادة ما على الموظف', adjSub: 'إنقاص ما على الموظف', adjWhy: 'سبب التصحيح', adjSave: 'تسجيل القيد', REASON_REQUIRED: 'اكتب سبب التصحيح' });
+Object.assign(EN, { adjust: '🛠️ Correction entry', adjDir: 'Effect', adjAdd: 'Staff owes more', adjSub: 'Staff owes less', adjWhy: 'Reason', adjSave: 'Record entry', REASON_REQUIRED: 'Enter the reason' });
+Object.assign(AR, { signup: 'طلب حساب جديد', forgot: 'نسيت كلمة المرور', sendReq: 'إرسال الطلب', backLogin: 'العودة للدخول', signupSent: 'وصل طلبك، ويمكنك الدخول بعد موافقة المدير', forgotSent: 'إن كان البريد مسجلاً فسيصل الطلب للمدير', accept: 'قبول كمقدم طلب', resetHint: 'اضغط تعديل وعيّن كلمة مرور مؤقتة ثم أبلغه بها', TRY_LATER: 'طلبات كثيرة، حاول لاحقاً' });
+Object.assign(EN, { signup: 'Request an account', forgot: 'Forgot password', sendReq: 'Send request', backLogin: 'Back to sign in', signupSent: 'Request received; sign in once the admin approves', forgotSent: 'If the email is registered, the admin will see your request', accept: 'Approve as requester', resetHint: 'press Edit, set a temporary password and tell them', TRY_LATER: 'Too many requests, try later' });
+Object.assign(AR, { ann: 'إعلان', annText: 'نص الإعلان (اتركه فارغاً لحذفه)', annUntil: 'ينتهي في (اختياري)', annSave: 'حفظ الإعلان', expXlsx: 'تصدير Excel (كل الجداول)' });
+Object.assign(EN, { ann: 'Announcement', annText: 'Announcement text (blank removes it)', annUntil: 'Ends on (optional)', annSave: 'Save announcement', expXlsx: 'Export Excel (all sheets)' });
 const ICONS = { dash: '🏠', neu: '➕', list: '📄', pcr: '🧾', balances: '⚖️', fin: '💰', ledger: '📒', reports: '📊', users: '👥', settings: '⚙️' };
 const side = m => { document.body.classList.toggle('side-open', m === 'open'); document.body.classList.toggle('side-mini', m === 'mini'); };
 const go = k => { tab = k; render(); window.scrollTo(0, 0); };
@@ -290,7 +349,9 @@ async function render() {
   if (!tabs.includes(tab)) tab = 'dash';
   $('tabs').replaceChildren(...tabs.map(k => el('button', { type: 'button', class: k === tab ? 'tab on' : 'tab', title: t(k), onclick: () => go(k) }, el('span', { class: 'ic', 'aria-hidden': 'true' }, ICONS[k]), el('span', {}, t(k)))));
   $('app').replaceChildren(el('p', {}, t('wait')));
-  try { const view = await ({ dash: dashView, neu: newView, list: listView, pcr: pcrView, balances: balancesView, fin: finView, ledger: ledgerView, users: adminView, reports: reportsView, settings: settingsView })[tab](); if (n === seq) $('app').replaceChildren(view); }
+  try { const view = await ({ dash: dashView, neu: newView, list: listView, pcr: pcrView, balances: balancesView, fin: finView, ledger: ledgerView, users: adminView, reports: reportsView, settings: settingsView })[tab]();
+    const ann = tab === 'dash' ? await call('ann.get').catch(() => null) : null;
+    if (n === seq) $('app').replaceChildren(...[ann && el('div', { class: 'banner note card' }, el('b', {}, '📢 ' + t('ann')), el('div', { dir: 'auto' }, ann.text)), view].filter(Boolean)); }
   catch (e) { if (n === seq && user) { $('app').replaceChildren(); say(t(e.message), true); } }
 }
 $('lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('ohda_lang', lang); } catch (e) {} render(); };
