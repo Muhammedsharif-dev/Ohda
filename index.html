@@ -1,30 +1,10 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ohda | عُهدة</title>
-<link rel="manifest" href="manifest.json"><link rel="icon" href="logo.svg"><meta name="theme-color" content="#14264A">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#F3F5F8;--card:#fff;--ink:#14264A;--mute:#5B6780;--line:#D9DEE8;--brass:#96691F;--ok:#1F6F54;--bad:#A8362E;--pri:#14264A;--on:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#0D1526;--card:#16213A;--ink:#E8ECF5;--mute:#9AA6C0;--line:#2B3854;--brass:#D6A84F;--ok:#6FC3A1;--bad:#F09088;--pri:#D6A84F;--on:#14264A}}
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 'IBM Plex Sans Arabic',Tahoma,sans-serif}
-header{background:#14264A;color:#fff;border-bottom:3px solid #D6A84F;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-header img{width:34px;height:34px;border-radius:8px}header b{font-size:20px;margin-inline-end:auto}
-header button{background:transparent;color:#fff;border-color:#ffffff55}
-nav{display:flex;gap:4px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line);padding:0 12px}
-nav button{border:0;border-bottom:3px solid transparent;border-radius:0;white-space:nowrap}nav button.on{border-color:var(--brass);font-weight:700}
-main{max-width:1040px;margin:auto;padding:16px}h2{font-size:19px;margin:16px 0 8px}
-button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 12px;max-width:100%}
-button{cursor:pointer}button.p{background:var(--pri);color:var(--on);border-color:var(--pri);font-weight:500}button:disabled{opacity:.5}
-:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
-.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
-.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}label>*{color:var(--ink);font-size:15px}.wide{grid-column:1/-1}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.between{justify-content:space-between;align-items:center}
-.sum{display:flex;flex-wrap:wrap;background:var(--card);border-block:2px solid var(--ink);margin-bottom:12px}.sum div{flex:1 1 150px;padding:12px}.sum b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
-.x{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid var(--line);padding:8px;text-align:start;white-space:nowrap}th{color:var(--mute);font-weight:500;font-size:13px}
-.track{display:flex;margin:10px 0;padding:0;list-style:none;font-size:13px;color:var(--mute)}.track li{flex:1;border-top:4px solid var(--line);padding-top:4px}.track li.d{border-color:var(--brass);color:var(--ink)}.track li.d:last-child{border-color:var(--ok)}
-.login{max-width:360px;margin:32px auto}.login label{margin-bottom:12px}
-#msg{position:fixed;inset-inline:16px;bottom:calc(16px + env(safe-area-inset-bottom));margin:auto;max-width:480px;background:#14264A;color:#fff;border:1px solid #D6A84F;border-radius:8px;padding:10px 14px}#msg.bad{background:#8E2A23}
-</style></head><body>
-<header><img src="logo.svg" alt=""><b id="brand"></b><span id="who"></span><button id="lang"></button><button id="out" hidden></button></header>
-<nav id="nav"></nav><main id="app"></main><div id="msg" role="status" hidden></div>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="logo.svg"><meta name="theme-color" content="#1D4532">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=El+Messiri:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ohda.css"></head><body class="login"><main>
+<div class="hero"><div><h1><button class="btn" id="menu" type="button" aria-label="القائمة">☰</button><span class="logo"><img src="logo.svg" alt=""></span><span class="appname" id="brand"></span></h1><div class="mut tagline" id="tag"></div></div><button class="btn" id="lang" type="button"></button></div>
+<aside id="side"><div class="shead"><button class="btn" id="smini" type="button">⇥</button><button class="btn" id="swide" type="button">⇤</button><button class="btn" id="sx" type="button">✕</button></div>
+<div class="urow"><b id="who"></b></div><nav id="tabs"></nav><div id="sfoot"><button class="btn" id="out" type="button" hidden></button></div></aside>
+<div id="app"></div></main><div id="shade"></div><div id="msg" role="status" hidden></div>
 <script src="config.js"></script><script src="app.js"></script></body></html>

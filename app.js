@@ -30,7 +30,7 @@ async function call(a, p) {
 }
 // runs an action once: the button stays disabled until the server answers
 async function act(btn, f) { btn.disabled = true; try { await f(); } catch (e) { say(t(e.message), true); } btn.disabled = false; }
-const button = (label, f, cls) => el('button', { type: 'button', class: cls, onclick: e => act(e.currentTarget, f) }, t(label));
+const button = (label, f, cls) => el('button', { type: 'button', class: cls === 'p' ? 'btn pri' : 'btn', onclick: e => act(e.currentTarget, f) }, t(label));
 const field = (k, props, tag = 'input') => el('label', { class: k === 'description' || k === 'notes' ? 'wide' : null }, t(k), el(tag, { name: k, ...props }));
 const select = (k, opts) => el('label', {}, t(k), el('select', { name: k }, el('option', { value: '' }, '—'), opts.map(o => el('option', { value: o }, t(o)))));
 const values = box => Object.fromEntries([...box.querySelectorAll('[name]')].filter(i => i.type !== 'file').map(i => [i.name, i.value]));
@@ -39,33 +39,39 @@ const fileOf = input => new Promise((ok, no) => {
   if (f.size > 5e6) return no(new Error('FILE_TOO_LARGE'));
   const r = new FileReader(); r.onload = () => ok({ name: f.name, type: f.type, data: r.result.split(',')[1] }); r.onerror = () => no(new Error('FILE_REQUIRED')); r.readAsDataURL(f);
 });
-const table = (heads, rows) => rows.length ? el('div', { class: 'box x' }, el('table', {}, el('tr', {}, heads.map(h => el('th', {}, t(h)))), rows.map(r => el('tr', {}, r.map(c => el('td', {}, c)))))) : el('div', { class: 'box' }, t('empty'));
+const table = (heads, rows) => rows.length ? el('div', { class: 'card box x' }, el('table', {}, el('tr', {}, heads.map(h => el('th', {}, t(h)))), rows.map(r => el('tr', {}, r.map(c => el('td', {}, c)))))) : el('div', { class: 'card box' }, t('empty'));
 const has = (...r) => r.some(x => user.roles.includes(x));
 
 function signOut() { token = ''; user = null; try { sessionStorage.removeItem('ohda_token'); } catch (e) {} render(); }
 function loginView() {
-  const box = el('form', { class: 'box login', onsubmit: e => { e.preventDefault(); act(e.target.querySelector('button'), async () => {
+  const box = el('form', { class: 'card box login-box', onsubmit: e => { e.preventDefault(); act(e.target.querySelector('button'), async () => {
     const d = await call('login', values(box)); token = d.token; user = d.user; tab = 'dash';
     try { sessionStorage.setItem('ohda_token', token); } catch (x) {} render(); }); } },
-    field('email', { type: 'email', required: true, autocomplete: 'username' }), field('password', { type: 'password', required: true, autocomplete: 'current-password' }), el('button', { class: 'p' }, t('signin')));
+    field('email', { type: 'email', required: true, autocomplete: 'username' }), field('password', { type: 'password', required: true, autocomplete: 'current-password' }), el('button', { class: 'btn pri' }, t('signin')));
   return box;
 }
 async function dashView() {
   const jar = has('Requester', 'Finance'), money = has('Requester', 'Finance', 'Ledger');
   const [list, pcr, bals, led] = await Promise.all([jar ? call('jar.list') : [], jar ? call('pcr.list') : [], money ? call('balances.list') : [], money ? call('ledger.list') : []]);
-  if (!money) return el('div', { class: 'box' }, t('empty'));
+  if (!money) return el('div', { class: 'card box' }, t('empty'));
   const paid = led.filter(l => l.ref.startsWith('JAR'));
-  const stat = (k, v) => el('div', {}, t(k), el('b', { dir: 'ltr' }, String(v)));
+  const stat = (k, v) => el('div', { class: 'stat' }, t(k), el('b', { dir: 'ltr' }, String(v)));
   const by = key => { const m = {}; list.forEach(j => m[j[key]] = (m[j[key]] || 0) + 1); return table([key === 'dept' ? 'dept' : 'project', 'count'], Object.entries(m)); };
+  const wait = [['✍️', 'Awaiting signature', has('Requester') && list.filter(j => j.owner === user.id && j.status === 'Awaiting signature').length, 'list'],
+    ['💵', 'Awaiting payment', has('Finance') && list.filter(j => j.status === 'Awaiting payment').length, 'fin'],
+    ['🧾', 'With finance', has('Finance') && pcr.filter(c => c.status === 'With finance').length, 'fin']].filter(x => x[2]);
   return el('div', {},
-    el('div', { class: 'sum' }, jar && [stat('total', list.length), stat('proc', list.filter(j => j.status !== 'Paid').length), stat('paidN', list.filter(j => j.status === 'Paid').length)], stat('paidUsd', usd(paid.reduce((s, l) => s + +l.usdCents, 0))),
+    el('div', { class: 'greet' }, el('h2', {}, t('hello') + ' ' + user.name)),
+    wait.length ? el('div', { class: 'card box' }, el('h2', {}, '⏳ ' + t('waiting')), el('div', { class: 'rgrid' }, wait.map(([i, k, n, to]) => el('button', { type: 'button', class: 'rcard', onclick: () => go(to) }, el('span', { class: 'ric' }, i), el('span', { class: 'rtx' }, t(k)), el('span', { class: 'rpr' }, String(n)))))) : null,
+    has('Requester') ? el('button', { type: 'button', class: 'rcard', onclick: () => go('neu') }, el('span', { class: 'ric' }, '➕'), el('span', { class: 'rtx' }, el('b', {}, t('neu')), el('small', {}, t('neuHint')))) : null,
+    el('div', { class: 'stats sum' }, jar && [stat('total', list.length), stat('proc', list.filter(j => j.status !== 'Paid').length), stat('paidN', list.filter(j => j.status === 'Paid').length)], stat('paidUsd', usd(paid.reduce((s, l) => s + +l.usdCents, 0))),
       jar && [stat('pcrWait', pcr.filter(c => c.status === 'With finance').length), stat('pcrDone', pcr.filter(c => c.status === 'Approved').length)]),
     el('h2', {}, t('bals')), table(['name', 'balance', 'status'], bals.map(b => [b.name, el('bdi', { dir: 'ltr' }, usd(b.usdCents)), t(b.status)])),
     jar && [el('h2', {}, t('byDept')), by('dept'), el('h2', {}, t('byProj')), by('project')]);
 }
 function newView() {
   const projects = ['Orange', 'Shared Costs', ...Array.from({ length: 901 }, (_, i) => String(i + 100))];
-  const box = el('div', { class: 'box grid' },
+  const box = el('div', { class: 'card box grid' },
     select('dept', ['Programs','Finance','Supply chains','Grants','People and Culture','Information Technology','Operations','Other']), select('project', projects),
     field('amount', { inputmode: 'decimal', dir: 'ltr' }), select('currency', ['USD', 'TL', 'SYP']), field('needBy', { type: 'date' }), select('location', ['Syria', 'Turkiye']),
     field('description', { rows: 3 }, 'textarea'), select('method', ['Cash', 'Bank', 'Wallet']), field('payName'), field('payAccount'), field('payNumber', { dir: 'ltr' }),
@@ -93,8 +99,8 @@ function jarCard(j) {
       button('back', async () => { await call('jar.unsign', { id: j.id }); await after(); }));
     amt.oninput = rate.oninput = () => armed = false;
   }
-  return el('article', { class: 'box' },
-    el('div', { class: 'row between' }, el('b', { dir: 'ltr' }, j.code), el('b', { dir: 'ltr' }, (j.amountCents / 100).toLocaleString('en-US') + ' ' + j.currency)),
+  return el('article', { class: 'card box' },
+    el('div', { class: 'row between' }, el('b', { dir: 'ltr' }, j.code), el('span', { class: 'pill s' + (at < 2 ? at : 3) }, t(j.status)), el('b', { dir: 'ltr' }, (j.amountCents / 100).toLocaleString('en-US') + ' ' + j.currency)),
     el('div', {}, `${j.requester} | ${t(j.dept)} | ${j.project} | ${j.created.slice(0, 10)}`), el('div', {}, j.description),
     el('small', {}, `${t('needBy')}: ${j.needBy} | ${t(j.method)} ${[j.payName, j.payAccount, j.payNumber].filter(Boolean).join(' / ')}`),
     el('ol', { class: 'track' }, steps.map((s, i) => el('li', { class: i <= at ? 'd' : null, 'aria-current': i === at ? 'step' : null }, t(s)))),
@@ -106,7 +112,7 @@ async function listView() {
   const q = el('input', { placeholder: t('search'), 'aria-label': t('search') });
   const s = el('select', { 'aria-label': t('status') }, el('option', { value: '' }, t('all')), ['Awaiting signature', 'Awaiting payment', 'Paid'].map(x => el('option', { value: x }, t(x))));
   const draw = () => { const found = list.filter(j => (!s.value || j.status === s.value) && `${j.code} ${j.requester} ${j.project}`.toLowerCase().includes(q.value.toLowerCase()));
-    out.replaceChildren(...(found.length ? found.map(jarCard) : [el('div', { class: 'box' }, t('empty'))])); };
+    out.replaceChildren(...(found.length ? found.map(jarCard) : [el('div', { class: 'card box' }, t('empty'))])); };
   q.oninput = s.onchange = draw; draw();
   return el('div', {}, el('div', { class: 'row', style: 'margin-bottom:12px' }, q, s), out);
 }
@@ -119,7 +125,7 @@ function pcrCard(c, jars) {
   if (draft && own) { const f = fileInput(); acts.append(el('label', {}, t('signedPcr'), f), button('sendFin', async () => { await call('pcr.send', { id: c.id, file: await fileOf(f) }); await done(); }, 'p')); }
   if (c.status === 'With finance' && has('Finance')) { const why = el('input');
     acts.append(sure('approve', () => call('pcr.approve', { id: c.id }), 'p'), el('label', {}, t('reason'), why), sure('ret', () => call('pcr.return', { id: c.id, reason: why.value }))); }
-  return el('article', { class: 'box' },
+  return el('article', { class: 'card box' },
     el('div', { class: 'row between' }, el('b', { dir: 'ltr' }, `${c.code} ← ${j.code || ''}`), el('b', {}, t(c.status))), el('div', {}, j.requester || ''),
     el('div', { class: 'x' }, el('table', {}, el('tr', {}, ['project','description','vendor','invoice','budgetLine','payDate','amount'].map(k => el('th', {}, t(k))), el('th', {}, 'USD'), el('th', {}, t('files'))),
       c.lines.map(l => el('tr', {}, [l.project, l.description, l.vendor, l.invoice, l.budgetLine, l.payDate, `${l.amountCents / 100} ${l.currency}` + (l.currency === 'USD' ? '' : ` @ ${l.rate}`)].map(v => el('td', {}, v)), el('td', {}, money(l.usdCents)),
@@ -135,17 +141,17 @@ async function pcrView() {
   if (has('Requester') && open.length && bals.some(b => b.owner === user.id && b.usdCents > 0)) {
     const pick = el('select', {}, open.map(j => el('option', { value: j.id }, `${j.code} | ${j.project}`)));
     const files = { invoiceFile: fileInput(), paymentFile: fileInput(), rateFile: fileInput() };
-    form = el('div', { class: 'box grid' }, el('label', {}, t('advance'), pick), field('project'), field('description'), field('vendor'), field('invoice'), field('budgetLine'), field('payDate', { type: 'date' }),
+    form = el('div', { class: 'card box grid' }, el('label', {}, t('advance'), pick), field('project'), field('description'), field('vendor'), field('invoice'), field('budgetLine'), field('payDate', { type: 'date' }),
       field('amount', { inputmode: 'decimal', dir: 'ltr' }), select('currency', ['USD','TL','SYP']), field('rate', { inputmode: 'decimal', dir: 'ltr' }), Object.entries(files).map(([k, i]) => el('label', {}, t(k), i)));
     form.append(el('div', { class: 'wide' }, button('addLine', async () => {
       const body = { ...values(form), jar: pick.value };
       for (const [k, i] of Object.entries(files)) if (k === 'invoiceFile' || i.files[0]) body[k] = await fileOf(i);
       await call('pcr.addLine', body); await done(); }, 'p')));
   }
-  return el('div', {}, form, pcrs.length ? pcrs.reverse().map(c => pcrCard(c, jars)) : el('div', { class: 'box' }, t('empty')));
+  return el('div', {}, form, pcrs.length ? pcrs.reverse().map(c => pcrCard(c, jars)) : el('div', { class: 'card box' }, t('empty')));
 }
 function returnCard(r, names) {
-  return el('article', { class: 'box row between' }, el('span', {}, names[r.owner] || '', ' ', money(+r.usdCents), ' USD'),
+  return el('article', { class: 'card box row between' }, el('span', {}, names[r.owner] || '', ' ', money(+r.usdCents), ' USD'),
     r.file && button('transfer', () => openFile({ id: r.file })),
     has('Finance') ? el('div', { class: 'row' }, sure('confirmRet', () => call('return.decide', { id: r.id, confirm: true }), 'p'), sure('reject', () => call('return.decide', { id: r.id, confirm: false }))) : el('b', {}, t('With finance')));
 }
@@ -156,19 +162,19 @@ async function balancesView() {
   let form = null;
   if (has('Requester') && mine && mine.usdCents > 0 && !pending.some(r => r.owner === user.id)) {
     const amt = el('input', { inputmode: 'decimal', dir: 'ltr' }), f = fileInput();
-    form = el('div', { class: 'box row' }, el('label', {}, t('giveBack'), amt), el('label', {}, t('transfer'), f), button('sendRet', async () => { await call('return.send', { amount: amt.value, file: await fileOf(f) }); await done(); }, 'p'));
+    form = el('div', { class: 'card box row' }, el('label', {}, t('giveBack'), amt), el('label', {}, t('transfer'), f), button('sendRet', async () => { await call('return.send', { amount: amt.value, file: await fileOf(f) }); await done(); }, 'p'));
   }
   return el('div', {}, table(['name','balance','status'], bals.map(b => [b.name, money(b.usdCents), t(b.status)])), form, pending.map(r => returnCard(r, names)));
 }
 async function finView() {
   const [jars, pcrs, rets, bals] = await Promise.all(['jar.list','pcr.list','return.list','balances.list'].map(a => call(a)));
   const names = Object.fromEntries(bals.map(b => [b.owner, b.name]));
-  const block = (title, items) => [el('h2', {}, `${t(title)} (${items.length})`), items.length ? items : el('div', { class: 'box' }, t('empty'))];
+  const block = (title, items) => [el('h2', {}, `${t(title)} (${items.length})`), items.length ? items : el('div', { class: 'card box' }, t('empty'))];
   return el('div', {},
     block('Awaiting payment', jars.filter(j => j.status === 'Awaiting payment').map(jarCard)),
     block('pcrWait', pcrs.filter(c => c.status === 'With finance').map(c => pcrCard(c, jars))),
     block('returns', rets.filter(r => r.status === 'Pending').map(r => returnCard(r, names))),
-    block('Owed to requester', bals.filter(b => b.usdCents < 0).map(b => el('article', { class: 'box row between' }, el('span', {}, b.name, ' ', money(-b.usdCents), ' USD'), sure('settle', () => call('balance.settle', { owner: b.owner }), 'p')))));
+    block('Owed to requester', bals.filter(b => b.usdCents < 0).map(b => el('article', { class: 'card box row between' }, el('span', {}, b.name, ' ', money(-b.usdCents), ' USD'), sure('settle', () => call('balance.settle', { owner: b.owner }), 'p')))));
 }
 async function ledgerView() {
   const [led, bals] = await Promise.all([call('ledger.list'), call('balances.list')]);
@@ -181,7 +187,7 @@ async function usersView() {
   const list = await call('users.list'); let id = null;
   const boxes = ['Requester', 'Finance', 'Ledger', 'Export', 'Admin'].map(r => el('input', { type: 'checkbox', value: r }));
   const on = el('input', { type: 'checkbox', checked: true });
-  const form = el('div', { class: 'box grid' }, field('name'), field('email', { type: 'email', autocomplete: 'off' }), field('newpw', { type: 'password', autocomplete: 'new-password' }),
+  const form = el('div', { class: 'card box grid' }, field('name'), field('email', { type: 'email', autocomplete: 'off' }), field('newpw', { type: 'password', autocomplete: 'new-password' }),
     el('div', { class: 'row wide' }, t('roles'), boxes.map(b => el('span', {}, b, ' ' + t(b.value))), el('span', {}, on, ' ' + t('active'))));
   form.append(el('div', { class: 'wide' }, button('save', async () => { const v = values(form);
     await call('users.save', { id, name: v.name, email: v.email, password: v.newpw, roles: boxes.filter(b => b.checked).map(b => b.value), active: on.checked }); await render(); say(t('done')); }, 'p')));
@@ -204,14 +210,14 @@ async function reportsView() {
   const draw = () => out.replaceChildren(...group('dept'), ...group('project'));
   from.onchange = to.onchange = draw; draw();
   const pcrLines = () => d.pcrs.flatMap(c => c.lines.filter(l => inRange(l.payDate)).map(l => [c.code, (d.jars.find(j => j.id === c.jar) || {}).code, c.requester, c.status, l.project, l.description, l.vendor, l.invoice, l.budgetLine, l.payDate, l.amountCents / 100, l.currency, l.rate, l.usdCents / 100]));
-  return el('div', {}, el('div', { class: 'box row' }, el('label', {}, t('from'), from), el('label', {}, t('to'), to),
+  return el('div', {}, el('div', { class: 'card box row' }, el('label', {}, t('from'), from), el('label', {}, t('to'), to),
     button('expJar', () => csv('requests.csv', [['Code','Date','Requester','Department','Project','Amount','Currency','Status'], ...jars().map(j => [j.code, j.date, j.requester, j.dept, j.project, j.amountCents / 100, j.currency, j.status])])),
     button('expPcr', () => csv('reconciliations.csv', [['PCR','JAR','Requester','Status','Project','Description','Vendor','Invoice','Budget line','Payment date','Amount','Currency','Rate','USD'], ...pcrLines()])),
     button('expLed', () => csv('ledger.csv', [['Date','Requester','Reference','Amount','Currency','Rate','USD'], ...led().map(l => [l.date, l.requester, l.ref, l.amountCents / 100, l.cur, l.rate, l.usdCents / 100])])),
     d.audit && button('expAud', () => csv('audit.csv', [['Time (UTC)','User','Action','Reference','Before','After'], ...d.audit.map(a => [a.at, a.user, a.action, a.ref, a.before, a.after])]))), out);
 }
 function settingsView() {
-  const box = el('div', { class: 'box login' }, field('oldpw', { type: 'password', autocomplete: 'current-password' }), field('nextpw', { type: 'password', autocomplete: 'new-password' }));
+  const box = el('div', { class: 'card box login-box' }, field('oldpw', { type: 'password', autocomplete: 'current-password' }), field('nextpw', { type: 'password', autocomplete: 'new-password' }));
   box.append(button('changepw', async () => { const v = values(box); await call('password', { old: v.oldpw, password: v.nextpw }); signOut(); say(t('pwdone')); }, 'p'));
   return box;
 }
@@ -245,15 +251,21 @@ async function printPcr(c, j) {
     ['Requester | مقدم الطلب', 'Reviewed By Finance Senior Officer', 'Authorized By Programs Manager', 'Authorized By Finance Manager']);
 }
 let seq = 0;
+const ICONS = { dash: '🏠', neu: '➕', list: '📄', pcr: '🧾', balances: '⚖️', fin: '💰', ledger: '📒', reports: '📊', users: '👥', settings: '⚙️' };
+const side = m => { document.body.classList.toggle('side-open', m === 'open'); document.body.classList.toggle('side-mini', m === 'mini'); };
+const go = k => { tab = k; render(); window.scrollTo(0, 0); };
+Object.assign(AR, { hello: 'مرحباً', waiting: 'بانتظارك', neuHint: 'املأ النموذج واحصل على رمز السلفة', tag: 'السلف والتسويات.. بكل وضوح' });
+Object.assign(EN, { hello: 'Hello', waiting: 'Waiting for you', neuHint: 'Fill the form and get your JAR code', tag: 'Advances and settlements, made clear' });
+$('menu').onclick = () => side('open'); $('sx').onclick = $('shade').onclick = () => side(''); $('smini').onclick = () => side('mini'); $('swide').onclick = () => side('open');
 async function render() {
   const n = ++seq;
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   $('brand').textContent = t('brand'); $('lang').textContent = lang === 'ar' ? 'English' : 'العربية'; $('out').textContent = t('out');
-  $('out').hidden = !user; $('who').textContent = user ? user.name : '';
-  if (!user) { $('nav').replaceChildren(); return $('app').replaceChildren(loginView()); }
+  $('out').hidden = !user; $('who').textContent = user ? user.name : ''; $('tag').textContent = t('tag'); document.body.classList.toggle('login', !user); side('');
+  if (!user) { $('tabs').replaceChildren(); return $('app').replaceChildren(loginView()); }
   const tabs = ['dash', has('Requester') && 'neu', has('Requester', 'Finance') && 'list', has('Requester', 'Finance') && 'pcr', has('Requester', 'Finance', 'Ledger') && 'balances', has('Finance') && 'fin', has('Requester', 'Finance', 'Ledger') && 'ledger', has('Finance', 'Export') && 'reports', has('Admin') && 'users', 'settings'].filter(Boolean);
   if (!tabs.includes(tab)) tab = 'dash';
-  $('nav').replaceChildren(...tabs.map(k => el('button', { class: k === tab ? 'on' : null, onclick: () => { tab = k; render(); } }, t(k))));
+  $('tabs').replaceChildren(...tabs.map(k => el('button', { type: 'button', class: k === tab ? 'tab on' : 'tab', title: t(k), onclick: () => go(k) }, el('span', { class: 'ic', 'aria-hidden': 'true' }, ICONS[k]), el('span', {}, t(k)))));
   $('app').replaceChildren(el('p', {}, t('wait')));
   try { const view = await ({ dash: dashView, neu: newView, list: listView, pcr: pcrView, balances: balancesView, fin: finView, ledger: ledgerView, users: usersView, reports: reportsView, settings: settingsView })[tab](); if (n === seq) $('app').replaceChildren(view); }
   catch (e) { if (n === seq && user) { $('app').replaceChildren(); say(t(e.message), true); } }
