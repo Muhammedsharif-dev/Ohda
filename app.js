@@ -24,7 +24,9 @@ let timer;
 function say(m, bad) { const b = $('msg'); b.textContent = m; b.className = bad ? 'bad' : ''; b.hidden = false; clearTimeout(timer); timer = setTimeout(() => b.hidden = true, 4000); }
 async function call(a, p) {
   if (!API_URL) throw new Error('nourl');
-  const r = await (await fetch(API_URL, { method: 'POST', body: JSON.stringify({ a, p: { ...p, token } }) })).json();
+  let r;
+  try { r = await (await fetch(API_URL, { method: 'POST', body: JSON.stringify({ a, p: { ...p, token } }) })).json(); }
+  catch (e) { throw new Error('OFFLINE'); }
   if (!r.ok) { if (r.e === 'SESSION_EXPIRED') signOut(); throw new Error(r.e); }
   return r.d;
 }
@@ -333,6 +335,7 @@ Object.assign(AR, { signup: 'طلب حساب جديد', forgot: 'نسيت كلم
 Object.assign(EN, { signup: 'Request an account', forgot: 'Forgot password', sendReq: 'Send request', backLogin: 'Back to sign in', signupSent: 'Request received; sign in once the admin approves', forgotSent: 'If the email is registered, the admin will see your request', accept: 'Approve as requester', resetHint: 'press Edit, set a temporary password and tell them', TRY_LATER: 'Too many requests, try later' });
 Object.assign(AR, { ann: 'إعلان', annText: 'نص الإعلان (اتركه فارغاً لحذفه)', annUntil: 'ينتهي في (اختياري)', annSave: 'حفظ الإعلان', expXlsx: 'تصدير Excel (كل الجداول)' });
 Object.assign(EN, { ann: 'Announcement', annText: 'Announcement text (blank removes it)', annUntil: 'Ends on (optional)', annSave: 'Save announcement', expXlsx: 'Export Excel (all sheets)' });
+AR.OFFLINE = 'لا يوجد اتصال بالخادم. إن كنت تحفظ شيئا فتأكد من القائمة قبل إعادة المحاولة'; EN.OFFLINE = 'Cannot reach the server. If you were saving, check the list before retrying';
 const ICONS = { dash: '🏠', neu: '➕', list: '📄', pcr: '🧾', balances: '⚖️', fin: '💰', ledger: '📒', reports: '📊', users: '👥', settings: '⚙️' };
 const side = m => { document.body.classList.toggle('side-open', m === 'open'); document.body.classList.toggle('side-mini', m === 'mini'); };
 const go = k => { tab = k; render(); window.scrollTo(0, 0); };
@@ -356,5 +359,8 @@ async function render() {
 }
 $('lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('ohda_lang', lang); } catch (e) {} render(); };
 $('out').onclick = signOut;
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
-if (token) call('me').then(d => { user = d.user; render(); }).catch(() => signOut());
+// انقطاع الاتصال لا يخرج المستخدم من جلسته
+const resume = () => token && !user && call('me').then(d => { user = d.user; render(); }).catch(e => e.message === 'OFFLINE' ? say(t(e.message), true) : signOut());
+resume(); addEventListener('online', resume);
