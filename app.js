@@ -69,10 +69,11 @@ async function dashView() {
     el('h2', {}, t('bals')), table(['name', 'balance', 'status'], bals.map(b => [b.name, el('bdi', { dir: 'ltr' }, usd(b.usdCents)), t(b.status)])),
     jar && [el('h2', {}, t('byDept')), by('dept'), el('h2', {}, t('byProj')), by('project')]);
 }
-function newView() {
-  const projects = ['Orange', 'Shared Costs', ...Array.from({ length: 901 }, (_, i) => String(i + 100))];
+const expand = l => l.flatMap(x => { const r = /^(\d+)-(\d+)$/.exec(x); return r && r[2] - r[1] < 2000 ? Array.from({ length: Math.max(0, r[2] - r[1] + 1) }, (_, i) => String(+r[1] + i)) : [x]; });
+async function newView() {
+  const lists = await call('lists.get'), projects = expand(lists.projects);
   const box = el('div', { class: 'card box grid' },
-    select('dept', ['Programs','Finance','Supply chains','Grants','People and Culture','Information Technology','Operations','Other']), select('project', projects),
+    select('dept', lists.depts), select('project', projects),
     field('amount', { inputmode: 'decimal', dir: 'ltr' }), select('currency', ['USD', 'TL', 'SYP']), field('needBy', { type: 'date' }), select('location', ['Syria', 'Turkiye']),
     field('description', { rows: 3 }, 'textarea'), select('method', ['Cash', 'Bank', 'Wallet']), field('payName'), field('payAccount'), field('payNumber', { dir: 'ltr' }),
     field('recipient'), field('budgetLine'), field('phone', { type: 'tel', dir: 'ltr' }), field('notes'));
@@ -183,8 +184,25 @@ async function ledgerView() {
     return [l.date, names[l.owner] || '', el('bdi', { dir: 'ltr' }, l.ref), el('bdi', { dir: 'ltr' }, `${l.amountCents / 100} ${l.cur}`), l.rate, money(+l.usdCents), money(run[l.owner])]; }).reverse();
   return table(['date','name','ref','amount','rate','USD','balance'], rows);
 }
-async function usersView() {
-  const list = await call('users.list'); let id = null;
+let adm = 'users';
+async function adminView() {
+  const [users, lists] = await Promise.all([call('users.list'), call('lists.get')]);
+  const count = r => users.filter(u => u.active && u.roles.includes(r)).length;
+  const tile = (k, v, c) => el('div', { class: 'stat tile ' + c }, el('b', {}, String(v)), t(k));
+  const chips = el('div', { class: 'row anav' }, ['users', 'depts', 'projects'].map(k => el('button', { type: 'button', class: 'chip' + (adm === k ? ' on' : ''), onclick: () => { adm = k; render(); } }, t(k))));
+  let body;
+  if (adm === 'users') body = await usersView(users);
+  else {
+    const key = adm, area = el('textarea', { rows: 10, dir: 'auto' }); area.value = lists[key].join('\n');
+    body = el('div', { class: 'card box' }, el('p', { class: 'mut' }, t(key === 'depts' ? 'hintDepts' : 'hintProj')), area,
+      el('div', { class: 'row' }, button('saveList', async () => { await call('lists.save', { key, values: area.value.split('\n') }); await render(); say(t('done')); }, 'p')));
+  }
+  return el('div', { class: 'adm' },
+    el('div', { class: 'stats sum' }, tile('users', users.length, 't-staff'), tile('activeN', users.filter(u => u.active).length, 't-orders'), tile('finN', count('Finance'), 't-cost'), tile('reqN', count('Requester'), 't-today')),
+    chips, body);
+}
+async function usersView(list) {
+  let id = null;
   const boxes = ['Requester', 'Finance', 'Ledger', 'Export', 'Admin'].map(r => el('input', { type: 'checkbox', value: r }));
   const on = el('input', { type: 'checkbox', checked: true });
   const form = el('div', { class: 'card box grid' }, field('name'), field('email', { type: 'email', autocomplete: 'off' }), field('newpw', { type: 'password', autocomplete: 'new-password' }),
@@ -192,7 +210,10 @@ async function usersView() {
   form.append(el('div', { class: 'wide' }, button('save', async () => { const v = values(form);
     await call('users.save', { id, name: v.name, email: v.email, password: v.newpw, roles: boxes.filter(b => b.checked).map(b => b.value), active: on.checked }); await render(); say(t('done')); }, 'p')));
   const edit = u => button('edit', () => { id = u.id; form.querySelector('[name=name]').value = u.name; form.querySelector('[name=email]').value = u.email; boxes.forEach(b => b.checked = u.roles.includes(b.value)); on.checked = u.active; scrollTo(0, 0); });
-  return el('div', {}, form, table(['name', 'email', 'roles', 'active', 'edit'], list.map(u => [u.name, u.email, u.roles.map(t).join(', '), u.active ? '✓' : '✗', edit(u)])));
+  const results = el('div', {});
+  const draw = q => results.replaceChildren(table(['name', 'email', 'roles', 'active', 'edit'], list.filter(u => (u.name + ' ' + u.email).toLowerCase().includes(q.toLowerCase())).map(u => [u.name, u.email, u.roles.map(t).join('، '), u.active ? '✓' : '✗', edit(u)])));
+  draw('');
+  return el('div', {}, form, el('input', { type: 'search', placeholder: t('findUser'), oninput: e => draw(e.target.value) }), results);
 }
 Object.assign(AR,{reports:'التقارير',settings:'الإعدادات',from:'من',to:'إلى',expJar:'تصدير الطلبات',expPcr:'تصدير التسويات',expLed:'تصدير الدفتر',expAud:'تصدير سجل التدقيق',printJar:'طباعة نموذج السلفة (PDF)',printPcr:'طباعة نموذج التسوية (PDF)',oldpw:'كلمة المرور الحالية',nextpw:'كلمة المرور الجديدة',changepw:'تغيير كلمة المرور',pwdone:'تم التغيير، ادخل بالكلمة الجديدة'});
 Object.assign(EN,{reports:'Reports',settings:'Settings',from:'From',to:'To',expJar:'Export requests',expPcr:'Export reconciliations',expLed:'Export ledger',expAud:'Export audit trail',printJar:'Print advance form (PDF)',printPcr:'Print reconciliation form (PDF)',oldpw:'Current password',nextpw:'New password',changepw:'Change password',pwdone:'Changed, sign in with the new password'});
@@ -251,6 +272,8 @@ async function printPcr(c, j) {
     ['Requester | مقدم الطلب', 'Reviewed By Finance Senior Officer', 'Authorized By Programs Manager', 'Authorized By Finance Manager']);
 }
 let seq = 0;
+Object.assign(AR, { users: 'المستخدمون', depts: 'الأقسام', projects: 'المشاريع', activeN: 'الحسابات الفعالة', finN: 'موظفو المالية', reqN: 'مقدمو الطلبات', findUser: 'بحث بالاسم أو البريد', saveList: 'حفظ القائمة', hintDepts: 'قسم واحد في كل سطر.', hintProj: 'مشروع في كل سطر، ويمكن كتابة مدى مثل 100-1000.', BAD_LIST: 'القائمة فارغة أو طويلة جداً', UNKNOWN_ACTION: 'حدّث Code.gs وانشر نسخة جديدة', BAD_DEPARTMENT: 'القسم غير موجود', BAD_PROJECT: 'المشروع غير موجود' });
+Object.assign(EN, { depts: 'Departments', projects: 'Projects', activeN: 'Active accounts', finN: 'Finance staff', reqN: 'Requesters', findUser: 'Search name or email', saveList: 'Save list', hintDepts: 'One department per line.', hintProj: 'One project per line; ranges like 100-1000 work.', BAD_LIST: 'The list is empty or too long', UNKNOWN_ACTION: 'Update Code.gs and deploy a new version', BAD_DEPARTMENT: 'Unknown department', BAD_PROJECT: 'Unknown project' });
 const ICONS = { dash: '🏠', neu: '➕', list: '📄', pcr: '🧾', balances: '⚖️', fin: '💰', ledger: '📒', reports: '📊', users: '👥', settings: '⚙️' };
 const side = m => { document.body.classList.toggle('side-open', m === 'open'); document.body.classList.toggle('side-mini', m === 'mini'); };
 const go = k => { tab = k; render(); window.scrollTo(0, 0); };
@@ -267,7 +290,7 @@ async function render() {
   if (!tabs.includes(tab)) tab = 'dash';
   $('tabs').replaceChildren(...tabs.map(k => el('button', { type: 'button', class: k === tab ? 'tab on' : 'tab', title: t(k), onclick: () => go(k) }, el('span', { class: 'ic', 'aria-hidden': 'true' }, ICONS[k]), el('span', {}, t(k)))));
   $('app').replaceChildren(el('p', {}, t('wait')));
-  try { const view = await ({ dash: dashView, neu: newView, list: listView, pcr: pcrView, balances: balancesView, fin: finView, ledger: ledgerView, users: usersView, reports: reportsView, settings: settingsView })[tab](); if (n === seq) $('app').replaceChildren(view); }
+  try { const view = await ({ dash: dashView, neu: newView, list: listView, pcr: pcrView, balances: balancesView, fin: finView, ledger: ledgerView, users: adminView, reports: reportsView, settings: settingsView })[tab](); if (n === seq) $('app').replaceChildren(view); }
   catch (e) { if (n === seq && user) { $('app').replaceChildren(); say(t(e.message), true); } }
 }
 $('lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('ohda_lang', lang); } catch (e) {} render(); };
