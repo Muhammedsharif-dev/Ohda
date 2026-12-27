@@ -98,6 +98,7 @@ function jarCard(j) {
     el('div', {}, `${j.requester} | ${t(j.dept)} | ${j.project} | ${j.created.slice(0, 10)}`), el('div', {}, j.description),
     el('small', {}, `${t('needBy')}: ${j.needBy} | ${t(j.method)} ${[j.payName, j.payAccount, j.payNumber].filter(Boolean).join(' / ')}`),
     el('ol', { class: 'track' }, steps.map((s, i) => el('li', { class: i <= at ? 'd' : null, 'aria-current': i === at ? 'step' : null }, t(s)))),
+    button('printJar', () => printJar(j)),
     j.files.length ? el('div', { class: 'row' }, t('files'), j.files.map(f => button(f.kind.split(':')[0], () => openFile(f)))) : null, act2);
 }
 async function listView() {
@@ -124,6 +125,7 @@ function pcrCard(c, jars) {
       c.lines.map(l => el('tr', {}, [l.project, l.description, l.vendor, l.invoice, l.budgetLine, l.payDate, `${l.amountCents / 100} ${l.currency}` + (l.currency === 'USD' ? '' : ` @ ${l.rate}`)].map(v => el('td', {}, v)), el('td', {}, money(l.usdCents)),
         el('td', {}, c.files.filter(f => f.line === l.id).map(f => button(f.kind + 'File', () => openFile(f))), draft && own && sure('del', () => call('pcr.delLine', { id: c.id, line: l.id }))))))),
     el('p', {}, t('sumLines'), ': ', money(c.lines.reduce((s, l) => s + l.usdCents, 0)), ' USD'),
+    button('printPcr', () => printPcr(c, j)),
     c.files.filter(f => f.kind === 'signed').map(f => button('signedPcr', () => openFile(f))), acts);
 }
 async function pcrView() {
@@ -186,6 +188,62 @@ async function usersView() {
   const edit = u => button('edit', () => { id = u.id; form.querySelector('[name=name]').value = u.name; form.querySelector('[name=email]').value = u.email; boxes.forEach(b => b.checked = u.roles.includes(b.value)); on.checked = u.active; scrollTo(0, 0); });
   return el('div', {}, form, table(['name', 'email', 'roles', 'active', 'edit'], list.map(u => [u.name, u.email, u.roles.map(t).join(', '), u.active ? '✓' : '✗', edit(u)])));
 }
+Object.assign(AR,{reports:'التقارير',settings:'الإعدادات',from:'من',to:'إلى',expJar:'تصدير الطلبات',expPcr:'تصدير التسويات',expLed:'تصدير الدفتر',expAud:'تصدير سجل التدقيق',printJar:'طباعة نموذج السلفة (PDF)',printPcr:'طباعة نموذج التسوية (PDF)',oldpw:'كلمة المرور الحالية',nextpw:'كلمة المرور الجديدة',changepw:'تغيير كلمة المرور',pwdone:'تم التغيير، ادخل بالكلمة الجديدة'});
+Object.assign(EN,{reports:'Reports',settings:'Settings',from:'From',to:'To',expJar:'Export requests',expPcr:'Export reconciliations',expLed:'Export ledger',expAud:'Export audit trail',printJar:'Print advance form (PDF)',printPcr:'Print reconciliation form (PDF)',oldpw:'Current password',nextpw:'New password',changepw:'Change password',pwdone:'Changed, sign in with the new password'});
+function csv(name, rows) {
+  const q = v => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v) && isNaN(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+  const url = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' }));
+  el('a', { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function reportsView() {
+  const d = await call('export'), from = el('input', { type: 'date' }), to = el('input', { type: 'date' }), out = el('div');
+  const inRange = x => (!from.value || x >= from.value) && (!to.value || x <= to.value);
+  const jars = () => d.jars.filter(j => inRange(j.date)), led = () => d.ledger.filter(l => inRange(l.date));
+  const group = key => { const m = {}; jars().forEach(j => { const g = m[j[key]] || (m[j[key]] = [0, 0]); g[0]++; g[1] += led().filter(l => l.ref === j.code).reduce((s, l) => s + +l.usdCents, 0); });
+    return [el('h2', {}, t(key === 'dept' ? 'byDept' : 'byProj')), table([key, 'count', 'paidUsd'], Object.entries(m).map(([k, g]) => [t(k), g[0], money(g[1])]))]; };
+  const draw = () => out.replaceChildren(...group('dept'), ...group('project'));
+  from.onchange = to.onchange = draw; draw();
+  const pcrLines = () => d.pcrs.flatMap(c => c.lines.filter(l => inRange(l.payDate)).map(l => [c.code, (d.jars.find(j => j.id === c.jar) || {}).code, c.requester, c.status, l.project, l.description, l.vendor, l.invoice, l.budgetLine, l.payDate, l.amountCents / 100, l.currency, l.rate, l.usdCents / 100]));
+  return el('div', {}, el('div', { class: 'box row' }, el('label', {}, t('from'), from), el('label', {}, t('to'), to),
+    button('expJar', () => csv('requests.csv', [['Code','Date','Requester','Department','Project','Amount','Currency','Status'], ...jars().map(j => [j.code, j.date, j.requester, j.dept, j.project, j.amountCents / 100, j.currency, j.status])])),
+    button('expPcr', () => csv('reconciliations.csv', [['PCR','JAR','Requester','Status','Project','Description','Vendor','Invoice','Budget line','Payment date','Amount','Currency','Rate','USD'], ...pcrLines()])),
+    button('expLed', () => csv('ledger.csv', [['Date','Requester','Reference','Amount','Currency','Rate','USD'], ...led().map(l => [l.date, l.requester, l.ref, l.amountCents / 100, l.cur, l.rate, l.usdCents / 100])])),
+    d.audit && button('expAud', () => csv('audit.csv', [['Time (UTC)','User','Action','Reference','Before','After'], ...d.audit.map(a => [a.at, a.user, a.action, a.ref, a.before, a.after])]))), out);
+}
+function settingsView() {
+  const box = el('div', { class: 'box login' }, field('oldpw', { type: 'password', autocomplete: 'current-password' }), field('nextpw', { type: 'password', autocomplete: 'new-password' }));
+  box.append(button('changepw', async () => { const v = values(box); await call('password', { old: v.oldpw, password: v.nextpw }); signOut(); say(t('pwdone')); }, 'p'));
+  return box;
+}
+// ---------- printable forms (browser "Save as PDF") ----------
+document.head.append(el('style', {}, "#print{display:none}@media print{@page{size:A4 landscape;margin:10mm}body{background:#fff;color:#000}header,nav,main,#msg{display:none!important}#print{display:block;direction:ltr;font-size:11px}#print table{margin-top:10px}#print td,#print th{border:1px solid #222;color:#000;text-align:center;white-space:normal;padding:4px;height:20px}#print th{background:#e3e8f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}.sg{display:flex;gap:10px;margin-top:16px;break-inside:avoid}.sg div{flex:1;height:80px;border:1.5px solid #222;border-radius:12px;text-align:center;padding:6px}}"));
+function printForm(title, info, heads, body, extra, signs) {
+  let box = $('print'); if (!box) document.body.append(box = el('div', { id: 'print' }));
+  const tbl = (h, b) => el('table', {}, h && el('tr', {}, h.map(x => el('th', {}, x))), b.map(r => el('tr', {}, r.map(c => el('td', {}, String(c == null ? '' : c))))));
+  box.replaceChildren(el('h2', { style: 'text-align:center' }, title),
+    el('table', {}, info.map(r => el('tr', {}, r.map((c, i) => el(i % 2 ? 'td' : 'th', {}, String(c || '')))))), tbl(heads, body), ...extra.map(x => tbl(x.heads, x.rows)),
+    el('div', { class: 'sg' }, signs.map(s => el('div', {}, s))));
+  window.print();
+}
+const pad = (rows, n, cols) => [...rows, ...Array.from({ length: Math.max(0, n - rows.length) }, (_, i) => [rows.length + i + 1, ...Array(cols - 1).fill('')])];
+function printJar(j) {
+  const prev = j.prevCents, amount = j.amountCents / 100;
+  printForm('طلب سلفة عمل | Job Advance Request',
+    [['رقم الطلب Request No', j.code, 'التاريخ Date', j.date || j.created.slice(0, 10)], ['مقدم الطلب Requester', `${j.requester} (${j.email})`, 'المستلم Recipient', j.recipient], ['القسم Department', j.dept, 'الموقع Location', j.location], ['تاريخ الاستلام المطلوب Date required', j.needBy, 'الهاتف Phone', j.phone]],
+    ['No', 'المشروع Project', 'المبلغ Amount', 'العملة Currency', 'BL', 'الوصف Description'], pad([[1, j.project, amount, j.currency, j.budgetLine, j.description]], 6, 6),
+    [{ rows: [['الرصيد الحالي Current balance (USD)', prev == null ? '' : usd(prev)], ['صافي المبلغ المطلوب Total requested', `${j.currency === 'USD' && prev != null ? (j.amountCents - prev) / 100 : amount} ${j.currency}`], ['معلومات الدفع Payment information', [j.method, j.payName, j.payAccount, j.payNumber].filter(Boolean).join(' | ')], ['ملاحظات Notes', j.notes]] }],
+    ['Requester | مقدم الطلب', 'Approval By Budget Holder', 'Reviewed By Finance', 'Approval By Finance']);
+}
+async function printPcr(c, j) {
+  const led = (await call('ledger.list')).filter(l => l.owner === c.owner), at = led.findIndex(l => l.ref === c.code);
+  const debit = (at < 0 ? led : led.slice(0, at)).reduce((s, l) => s + +l.usdCents, 0), total = c.lines.reduce((s, l) => s + l.usdCents, 0);
+  printForm('تسوية سلفة عمل | Job Advance Reconciliation',
+    [['رقم الطلب Request No', c.code, 'السلفة Advance', j.code], ['مقدم الطلب Requester', j.requester, 'القسم Department', j.dept]],
+    ['No', 'Project', 'Amount', 'Cur.', 'Rate', 'USD', 'Invoice No.', 'Payment date', 'BL', 'Vendor', 'Description'],
+    pad(c.lines.map((l, i) => [i + 1, l.project, l.amountCents / 100, l.currency, l.rate, usd(l.usdCents), l.invoice, l.payDate, l.budgetLine, l.vendor, l.description]), 10, 11),
+    [{ heads: ['البند Item', 'USD'], rows: [['الرصيد المدين الحالي Current debit balance', usd(debit)], ['المصاريف المقدمة Expenses submitted', usd(total)], ['الرصيد بعد الاعتماد Balance after approval', usd(debit - total)]] }],
+    ['Requester | مقدم الطلب', 'Reviewed By Finance Senior Officer', 'Authorized By Programs Manager', 'Authorized By Finance Manager']);
+}
 let seq = 0;
 async function render() {
   const n = ++seq;
@@ -193,11 +251,11 @@ async function render() {
   $('brand').textContent = t('brand'); $('lang').textContent = lang === 'ar' ? 'English' : 'العربية'; $('out').textContent = t('out');
   $('out').hidden = !user; $('who').textContent = user ? user.name : '';
   if (!user) { $('nav').replaceChildren(); return $('app').replaceChildren(loginView()); }
-  const tabs = ['dash', has('Requester') && 'neu', has('Requester', 'Finance') && 'list', has('Requester', 'Finance') && 'pcr', has('Requester', 'Finance', 'Ledger') && 'balances', has('Finance') && 'fin', has('Requester', 'Finance', 'Ledger') && 'ledger', has('Admin') && 'users'].filter(Boolean);
+  const tabs = ['dash', has('Requester') && 'neu', has('Requester', 'Finance') && 'list', has('Requester', 'Finance') && 'pcr', has('Requester', 'Finance', 'Ledger') && 'balances', has('Finance') && 'fin', has('Requester', 'Finance', 'Ledger') && 'ledger', has('Finance', 'Export') && 'reports', has('Admin') && 'users', 'settings'].filter(Boolean);
   if (!tabs.includes(tab)) tab = 'dash';
   $('nav').replaceChildren(...tabs.map(k => el('button', { class: k === tab ? 'on' : null, onclick: () => { tab = k; render(); } }, t(k))));
   $('app').replaceChildren(el('p', {}, t('wait')));
-  try { const view = await ({ dash: dashView, neu: newView, list: listView, pcr: pcrView, balances: balancesView, fin: finView, ledger: ledgerView, users: usersView })[tab](); if (n === seq) $('app').replaceChildren(view); }
+  try { const view = await ({ dash: dashView, neu: newView, list: listView, pcr: pcrView, balances: balancesView, fin: finView, ledger: ledgerView, users: usersView, reports: reportsView, settings: settingsView })[tab](); if (n === seq) $('app').replaceChildren(view); }
   catch (e) { if (n === seq && user) { $('app').replaceChildren(); say(t(e.message), true); } }
 }
 $('lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('ohda_lang', lang); } catch (e) {} render(); };
